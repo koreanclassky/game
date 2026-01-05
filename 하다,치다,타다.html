@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>動詞賓語配對卡｜韓語學習遊戲</title>
+  <style>
+    :root{
+      --bg:#f7f9fc;
+      --card:#ffffff;
+      --primary:#2b6cb0;
+      --accent:#38b2ac;
+      --error:#e53e3e;
+      --ok:#2f855a;
+      --text:#1a202c;
+      --muted:#718096;
+      --border:#e2e8f0;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,"Noto Sans","Apple Color Emoji","Segoe UI Emoji";
+      background:var(--bg);
+      color:var(--text);
+      line-height:1.5;
+    }
+    header{
+      padding:16px 20px;
+      background:#fff;
+      border-bottom:1px solid var(--border);
+      position:sticky; top:0; z-index:10;
+    }
+    h1{font-size:20px; margin:0 0 6px}
+    .subtitle{color:var(--muted); font-size:14px}
+    .controls{
+      display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;
+    }
+    button{
+      border:1px solid var(--border);
+      background:#fff;
+      color:var(--primary);
+      padding:8px 12px;
+      border-radius:8px;
+      cursor:pointer;
+      transition:.15s ease;
+      font-weight:600;
+    }
+    button:hover{background:#f0f5ff}
+    .score{
+      margin-left:auto; color:var(--muted); display:flex; align-items:center; gap:8px;
+    }
+    main{
+      max-width:1000px; margin:24px auto; padding:0 16px;
+    }
+    .board{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:16px;
+    }
+    .panel{
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:12px;
+      padding:12px;
+      min-height:280px;
+    }
+    .panel h2{
+      font-size:16px; margin:0 0 10px; color:var(--primary);
+    }
+    .list{
+      display:flex; flex-wrap:wrap; gap:10px;
+    }
+    .card{
+      background:#fff;
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:10px 12px;
+      box-shadow:0 1px 2px rgba(0,0,0,.05);
+      cursor:grab;
+      user-select:none;
+      font-weight:700;
+      color:#111;
+    }
+    .card.verb{border-color:#cfe0ff}
+    .card.object{border-color:#cdeae6}
+    .card.dragging{opacity:.7; transform:scale(.98)}
+    .dropzone{
+      border:2px dashed var(--border);
+      border-radius:10px;
+      padding:10px;
+      min-height:54px;
+      display:flex; align-items:center; justify-content:flex-start;
+      gap:8px; flex-wrap:wrap; background:#fafcff;
+    }
+    .dropzone.active{border-color:#a0aec0; background:#f1f5fb}
+    .pair{
+      display:flex; align-items:center; gap:8px;
+      background:#fff; border:1px solid var(--border);
+      border-radius:10px; padding:8px 10px;
+    }
+    .pair.correct{border-color:#b7e7d4; background:#f4fbf8}
+    .pair.wrong{border-color:#f7c1c1; background:#fff7f7}
+    .pair .result{
+      font-weight:700; color:var(--ok);
+    }
+    .pair.wrong .result{color:var(--error)}
+    .status{
+      margin-top:16px; font-size:14px; color:var(--muted);
+    }
+    .footer{
+      margin-top:18px; color:var(--muted); font-size:13px;
+    }
+    @media (max-width:800px){
+      .board{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>動詞賓語配對卡｜韓語</h1>
+    <div class="subtitle">拖曳動詞卡到賓語卡上，完成正確的搭配（例如：피아노 + 치다 → 피아노를 치다）。</div>
+    <div class="controls">
+      <button id="shuffleBtn">重新洗牌</button>
+      <button id="resetBtn">重置配對</button>
+      <button id="hintBtn">提示一組正確配對</button>
+      <div class="score">
+        <span>正確：<strong id="correctCount">0</strong></span>
+        <span>剩餘：<strong id="remainingCount">0</strong></span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="board">
+      <section class="panel" aria-label="動詞">
+        <h2>動詞</h2>
+        <div id="verbs" class="list" aria-describedby="verbsDesc"></div>
+        <div id="verbsDesc" class="footer">可拖曳的動詞卡：치다、타다、그리다、사귀다、하다</div>
+      </section>
+
+      <section class="panel" aria-label="賓語與配對區">
+        <h2>賓語與配對區</h2>
+        <div id="objects" class="list" aria-describedby="objectsDesc"></div>
+        <div id="objectsDesc" class="footer">賓語卡：피아노、기타、자전거、그림、친구、게임、스키、연습、농구、축구、골프、테니스、야구</div>
+        <div class="status" id="status">將動詞拖到賓語卡上進行配對。</div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    // 資料設定：賓語與其可接受的正確動詞
+    const DATA = [
+      { object: "피아노", verbs: ["치다"] },
+      { object: "기타",   verbs: ["치다"] },
+      { object: "자전거", verbs: ["타다"] },
+      { object: "그림",   verbs: ["그리다"] },
+      { object: "친구",   verbs: ["사귀다"] },
+      { object: "게임",   verbs: ["하다"] },
+      { object: "스키",   verbs: ["타다"] },
+      { object: "연습", verbs: ["하다"] },
+      { object: "농구", verbs: ["하다"] },
+      { object: "축구", verbs: ["하다"] },
+      { object: "골프", verbs: ["치다"] },
+      { object: "테니스", verbs: ["치다"] },
+      { object: "야구", verbs: ["하다"] },
+      // 可擴充更多詞彙，如：운동-하다, 노래-부르다 等
+    ];
+
+    const VERBS_POOL = ["치다", "타다", "그리다", "사귀다", "하다", "치다", "타다", "하다", "하다", "치다", "치다", "하다"];
+
+    // 判斷韓文字是否有받침（決定 를/을）
+    function hasBatchim(k) {
+      // Hangul syllables range U+AC00–U+D7A3
+      if (!k || k.length === 0) return false;
+      const ch = k[k.length - 1];
+      const code = ch.codePointAt(0);
+      if (code < 0xAC00 || code > 0xD7A3) return false;
+      const idx = code - 0xAC00;
+      const jong = idx % 28; // 0: no batchim
+      return jong !== 0;
+    }
+    function particle(object) {
+      return hasBatchim(object) ? "을" : "를";
+    }
+
+    // 洗牌
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // 狀態
+    let correctCount = 0;
+    let remainingCount = DATA.length;
+
+    // DOM 參照
+    const verbsContainer = document.getElementById("verbs");
+    const objectsContainer = document.getElementById("objects");
+    const statusEl = document.getElementById("status");
+    const correctEl = document.getElementById("correctCount");
+    const remainingEl = document.getElementById("remainingCount");
+    const shuffleBtn = document.getElementById("shuffleBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const hintBtn = document.getElementById("hintBtn");
+
+    function updateScore() {
+      correctEl.textContent = String(correctCount);
+      remainingEl.textContent = String(remainingCount);
+      if (remainingCount === 0) {
+        statusEl.textContent = "完成！全部配對正確。";
+      }
+    }
+
+    // 建立卡片
+    function createVerbCard(text) {
+      const el = document.createElement("div");
+      el.className = "card verb";
+      el.textContent = text;
+      el.setAttribute("draggable", "true");
+      el.setAttribute("role", "button");
+      el.setAttribute("aria-grabbed", "false");
+
+      el.addEventListener("dragstart", (e) => {
+        el.classList.add("dragging");
+        e.dataTransfer.setData("text/plain", text);
+        el.setAttribute("aria-grabbed", "true");
+      });
+      el.addEventListener("dragend", () => {
+        el.classList.remove("dragging");
+        el.setAttribute("aria-grabbed", "false");
+      });
+      return el;
+    }
+
+    function createObjectDropzone(obj) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "dropzone";
+      wrapper.setAttribute("data-object", obj.object);
+      wrapper.setAttribute("aria-label", obj.object + " dropzone");
+
+      const label = document.createElement("span");
+      label.className = "card object";
+      label.textContent = obj.object;
+      label.setAttribute("aria-hidden", "true");
+
+      wrapper.appendChild(label);
+
+      // 拖放事件
+      wrapper.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        wrapper.classList.add("active");
+      });
+      wrapper.addEventListener("dragleave", () => {
+        wrapper.classList.remove("active");
+      });
+      wrapper.addEventListener("drop", (e) => {
+        e.preventDefault();
+        wrapper.classList.remove("active");
+        const verb = e.dataTransfer.getData("text/plain");
+        handleMatch(wrapper, obj, verb);
+      });
+
+      return wrapper;
+    }
+
+    function handleMatch(zone, obj, verb) {
+      if (zone.dataset.locked === "true") {
+        statusEl.textContent = "此賓語已配對完成。";
+        return;
+      }
+      const isCorrect = obj.verbs.includes(verb);
+      const pair = document.createElement("div");
+      pair.className = "pair " + (isCorrect ? "correct" : "wrong");
+
+      const display = document.createElement("span");
+      display.textContent = `${obj.object} + ${verb}`;
+
+      const result = document.createElement("span");
+      result.className = "result";
+      if (isCorrect) {
+        const p = particle(obj.object);
+        result.textContent = `→ ${obj.object}${p} ${verb}`;
+      } else {
+        result.textContent = "→ 配對不正確";
+      }
+
+      pair.appendChild(display);
+      pair.appendChild(result);
+      zone.appendChild(pair);
+
+      if (isCorrect) {
+        correctCount += 1;
+        remainingCount -= 1;
+        zone.dataset.locked = "true";
+        statusEl.textContent = "正確！繼續加油。";
+        // 將正確動詞卡從動詞區移除（第一個同名）
+        const cards = [...verbsContainer.querySelectorAll(".card.verb")];
+        const target = cards.find(c => c.textContent === verb);
+        if (target) target.remove();
+      } else {
+        statusEl.textContent = "這組不對，試試其他動詞。";
+        // 錯誤提示停留 2.2 秒後移除
+        setTimeout(() => pair.remove(), 2200);
+      }
+      updateScore();
+    }
+
+    function setup() {
+      verbsContainer.innerHTML = "";
+      objectsContainer.innerHTML = "";
+      correctCount = 0;
+      remainingCount = DATA.length;
+      updateScore();
+
+      const shuffledVerbs = shuffle(VERBS_POOL);
+      shuffledVerbs.forEach(v => verbsContainer.appendChild(createVerbCard(v)));
+
+      const shuffledObjects = shuffle(DATA);
+      shuffledObjects.forEach(o => objectsContainer.appendChild(createObjectDropzone(o)));
+    }
+
+    // 提示功能：找到尚未完成的賓語，填入一個正確動詞（不鎖定，只顯示提示）
+    function hint() {
+      const zones = [...objectsContainer.querySelectorAll(".dropzone")];
+      const target = zones.find(z => z.dataset.locked !== "true");
+      if (!target) {
+        statusEl.textContent = "已全部完成，無需提示。";
+        return;
+      }
+      const objName = target.dataset.object;
+      const objData = DATA.find(d => d.object === objName);
+      const verb = objData.verbs[0];
+      statusEl.textContent = `提示：${objName} 可搭配「${verb}」。拖曳該動詞到此賓語。`;
+    }
+
+    // 事件綁定
+    shuffleBtn.addEventListener("click", () => {
+      // 只洗牌視覺排列，保留既有配對（未鎖定者會重新排列）
+      const currentVerbs = [...verbsContainer.querySelectorAll(".card.verb")].map(el => el.textContent);
+      verbsContainer.innerHTML = "";
+      shuffle(currentVerbs).forEach(v => verbsContainer.appendChild(createVerbCard(v)));
+
+      // 對未完成的賓語區做視覺洗牌
+      const zones = [...objectsContainer.querySelectorAll(".dropzone")];
+      const unlocked = zones.filter(z => z.dataset.locked !== "true");
+      const locked = zones.filter(z => z.dataset.locked === "true");
+      objectsContainer.innerHTML = "";
+      shuffle(unlocked).forEach(z => objectsContainer.appendChild(z));
+      locked.forEach(z => objectsContainer.appendChild(z));
+
+      statusEl.textContent = "已重新洗牌。";
+    });
+
+    resetBtn.addEventListener("click", () => {
+      setup();
+      statusEl.textContent = "已重置配對。";
+    });
+
+    hintBtn.addEventListener("click", hint);
+
+    // 初始化
+    setup();
+  </script>
+</body>
+</html>
